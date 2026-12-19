@@ -62,3 +62,7 @@ dotnet build tests\Harness\Harness.csproj -c Release
 .\tests\e2e.ps1
 .\tests\games.ps1
 ```
+
+## Licença
+
+[MIT](LICENSE)
