@@ -52,8 +52,8 @@ internal static class Harness
         using (var panel = new Panel(host))
         {
             void Shot(string name, Bitmap back, float zoom) { using var b = panel.Preview(back, new Point(20, 20), zoom); b.Save(Path.Combine(folder, name)); }
-            using var area = wall.Clone(new Rectangle(0, 0, Math.Min(wall.Width, 550), Math.Min(wall.Height, 650)), System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-            using var white = new Bitmap(550, 650);
+            using var area = wall.Clone(new Rectangle(0, 0, Math.Min(wall.Width, 550), Math.Min(wall.Height, 700)), System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            using var white = new Bitmap(550, 700);
             using (var g = Graphics.FromImage(white)) g.Clear(Color.White);
             Shot("painel-vazio.png", area, 1);
             last = wall;
@@ -89,7 +89,7 @@ internal static class Harness
         }
 
         // quanto custa um quadro do vidro no tamanho do painel
-        var glass = new Glass(440, 540, 34, 34, 1);
+        var glass = new Glass(440, 588, 34, 34, 1);
         using (Surface a = new(glass.Width, glass.Height), c = new(glass.Width, glass.Height))
         {
             unsafe
@@ -111,22 +111,22 @@ internal static class Harness
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         using var hotkeys = new Hotkeys();
         using var wall = Wallpaper();
-        using var sheet = new Bitmap(520 * 3, 620);
+        using var sheet = new Bitmap(520 * 3, 668);
         using var all = Graphics.FromImage(sheet);
         for (int i = 0; i < 3; i++)
         {
-            using var back = new Bitmap(520, 620, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            using var back = new Bitmap(520, 668, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
             using (var g = Graphics.FromImage(back))
             {
                 g.Clear(i == 0 ? Color.White : Color.FromArgb(24, 26, 30));
-                if (i == 2) g.FillRectangle(Brushes.White, 0, 0, 260, 620);
+                if (i == 2) g.FillRectangle(Brushes.White, 0, 0, 260, 668);
                 using var font = new Font("Segoe UI", 12, GraphicsUnit.Pixel);
-                for (int y = 8; y < 620; y += 22)
+                for (int y = 8; y < 668; y += 22)
                     g.DrawString("Texto qualquer de uma janela que está atrás do painel, linha " + y, font, i == 1 ? Brushes.Gainsboro : Brushes.DimGray, 8, y);
             }
             using var panel = new Panel(Host(new Settings(), hotkeys, () => wall, () => { }));
             using var shot = panel.Preview(back, new Point(6, 6), 1);
-            all.DrawImage(shot, new Rectangle(520 * i, 0, 520, 620));
+            all.DrawImage(shot, new Rectangle(520 * i, 0, 520, 668));
         }
         sheet.Save(file);
     }

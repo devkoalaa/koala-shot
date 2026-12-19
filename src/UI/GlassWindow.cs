@@ -72,9 +72,10 @@ internal abstract class GlassWindow : Form
     private readonly float _radius;
     private Glass? _glass;
     private Surface? _back, _next, _body, _frame;
-    private Point _home;
+    private Point _home, _grabbedAt;
     private bool _live, _moving, _dirty, _closing;
-    private float _step;
+    private int _slide;
+    private float _step, _fade = 1;
     private double _lastTick, _lastGrab;
 
     /// <summary>Testes: deixa a janela aparecer em capturas, sem o modo ao vivo.</summary>
@@ -122,6 +123,8 @@ internal abstract class GlassWindow : Form
         Bounds = new Rectangle(_home, new Size(_glass.Width, _glass.Height));
         _live = !VisibleToCapture && SetWindowDisplayAffinity(Handle, 0x11); // WDA_EXCLUDEFROMCAPTURE
 
+        _slide = 0;
+        _fade = 1;
         Grab(); // antes de aparecer: o fundo está limpo mesmo sem o modo ao vivo
         _closing = false;
         _springs["abrir"] = (Animated ? 0 : 1, 0);
@@ -160,6 +163,28 @@ internal abstract class GlassWindow : Form
 
     protected void Redraw() => _dirty = true;
 
+    /// <summary>Deslocamento horizontal em pixels a partir do canto onde abriu. O vidro acompanha o fundo novo.</summary>
+    protected int Slide
+    {
+        get => _slide;
+        set { if (_slide != value) { _slide = value; _dirty = true; } }
+    }
+
+    /// <summary>Opacidade da janela inteira, de 0 a 1.</summary>
+    protected float Fade
+    {
+        get => _fade;
+        set { value = Math.Clamp(value, 0, 1); if (_fade != value) { _fade = value; _dirty = true; } }
+    }
+
+    private Point Place => new(_home.X + _slide, _home.Y);
+
+    /// <summary>Chamado antes de cada quadro que vai ser redesenhado: lugar de mover molas próprias.</summary>
+    protected virtual void Animate() { }
+
+    /// <summary>Põe a mola em um valor e velocidade dados, para ela continuar dali.</summary>
+    protected void SetSpring(string id, float value, float speed = 0) => _springs[id] = (value, speed);
+
     /// <summary>Valor que persegue o alvo como uma mola. bounce = 0 chega sem passar do ponto.</summary>
     protected float Spring(string id, float target, float speed = 18, float bounce = 0)
     {
@@ -195,8 +220,10 @@ internal abstract class GlassWindow : Form
     private unsafe bool Grab(bool onlyIfChanged = false)
     {
         IntPtr screen = GetDC(IntPtr.Zero);
-        try { BitBlt(_next!.Dc, 0, 0, _glass!.Width, _glass.Height, screen, _home.X, _home.Y, 0x00CC0020); }
+        var place = Place;
+        try { BitBlt(_next!.Dc, 0, 0, _glass!.Width, _glass.Height, screen, place.X, place.Y, 0x00CC0020); }
         finally { ReleaseDC(IntPtr.Zero, screen); }
+        _grabbedAt = place;
         if (onlyIfChanged && _next.Pixels.SequenceEqual(_back!.Pixels)) return false;
         (_back, _next) = (_next, _back);
         _glass.Render(_back.Bits, _body!.Bits);
@@ -209,9 +236,11 @@ internal abstract class GlassWindow : Form
         _step = (float)Math.Min(0.05, now - _lastTick);
         _lastTick = now;
         bool paint = _moving || _dirty;
-        if (_live && !_closing && now - _lastGrab > 0.04) { _lastGrab = now; paint |= Grab(onlyIfChanged: true); }
-        if (!paint) return;
         _moving = _dirty = false;
+        if (paint) Animate();
+        bool moved = Place != _grabbedAt; // saiu do lugar: o fundo atrás do vidro é outro
+        if (_live && !_closing && (moved || now - _lastGrab > 0.04)) { _lastGrab = now; paint |= Grab(onlyIfChanged: !moved); }
+        if (!paint) return;
         Compose();
     }
 
@@ -224,10 +253,10 @@ internal abstract class GlassWindow : Form
         IntPtr screen = GetDC(IntPtr.Zero);
         try
         {
-            var at = new Point(_home.X, _home.Y + (int)((1 - open) * 18 * Zoom));
+            var at = new Point(_home.X + _slide, _home.Y + (int)((1 - open) * 18 * Zoom));
             var size = new Size(_glass!.Width, _glass.Height);
             var origin = Point.Empty;
-            var blend = new Blend { Alpha = (byte)(Math.Clamp(open, 0, 1) * 255), Format = 1 };
+            var blend = new Blend { Alpha = (byte)(Math.Clamp(open, 0, 1) * _fade * 255), Format = 1 };
             if (!UpdateLayeredWindow(Handle, screen, ref at, ref size, _frame!.Dc, ref origin, 0, ref blend, 2))
                 Log.Write($"UpdateLayeredWindow falhou ({Marshal.GetLastWin32Error()})");
         }

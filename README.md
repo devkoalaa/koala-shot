@@ -13,7 +13,8 @@ Nasceu para substituir a Ferramenta de Captura do Windows, que às vezes tira o 
 - **Jogos em tela cheia**: lê a imagem direto da placa de vídeo, sem abrir nada por cima e sem tirar o foco do jogo. A confirmação é só um som.
 - **Recortar a última captura** sem tirar outra foto.
 - **Atalhos configuráveis**, dois por ação, que funcionam mesmo quando outro programa já tomou a tecla.
-- **Salva em arquivo** (opcional) em `Imagens\Koala Shot`.
+- **Salva em arquivo** (opcional) em `Imagens\Koala Shot` ou na pasta que você escolher.
+- **Atualiza sozinho** pelo GitHub.
 - Fica na bandeja, ao lado do relógio, e pode iniciar com o Windows.
 
 ## Atalhos padrão
@@ -38,11 +39,23 @@ Requer Windows 10 ou 11 de 64 bits e o [SDK do .NET 8](https://dotnet.microsoft.
 
 O resultado é `app\KoalaShot.exe`, um executável único que já leva o .NET dentro: basta copiar para outro computador e abrir.
 
+## Atualização
+
+O Koala Shot procura versão nova no [GitHub Releases](https://github.com/devkoalaa/koala-shot/releases) ao abrir e de seis em seis horas. Quando acha, baixa o `KoalaShot.exe`, confere o arquivo e troca no lugar; a versão nova vale no próximo início, e um aviso oferece reiniciar na hora. Durante um jogo nada aparece.
+
+O menu da bandeja tem **Procurar atualização**. Para desligar a busca automática, ponha `"AutoUpdate": false` no `koala-shot.json`.
+
+Para publicar uma versão: suba o `<Version>` em `src\KoalaShot.csproj`, faça o commit e o push, e rode:
+
+```powershell
+.\release.ps1
+```
+
 ## Organização
 
 ```
 src/
-  App/        entrada, bandeja, configuração e log
+  App/        entrada, bandeja, configuração, atualização e log
   Capture/    captura da tela (GDI e Desktop Duplication) e cópia
   Input/      atalhos de teclado
   UI/         painel, seleção de área, avisos e o efeito de vidro

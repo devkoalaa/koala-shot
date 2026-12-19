@@ -13,6 +13,7 @@ internal sealed class Settings
 
     public bool SaveToDisk { get; set; } = true;
     public bool GameSound { get; set; } = true;
+    public bool AutoUpdate { get; set; } = true;
     public GameMode GameMode { get; set; } = GameMode.Auto;
     public Dictionary<CaptureMode, Shortcut?[]> Shortcuts { get; set; } = DefaultShortcuts();
     public string Folder { get; set; } = Path.Combine(

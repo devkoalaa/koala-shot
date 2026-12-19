@@ -11,6 +11,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly Panel _panel;
     private readonly RegisteredWaitHandle _wait;
+    private readonly System.Windows.Forms.Timer _updates = new() { Interval = 20_000 }; // primeira olhada logo depois de abrir
+    private Version? _announced; // atualização já avisada: não repete o aviso a cada olhada
     private Overlay? _overlay;
     private Toast? _toast;
     private Bitmap? _source; // última captura inteira, de onde se recorta
@@ -60,6 +62,9 @@ internal sealed class TrayApp : ApplicationContext
             };
         }
         menu.Items.Add(new ToolStripSeparator());
+        var update = Item("", () => { if (Updater.Pending is null) _ = CheckForUpdateAsync(asked: true); else Restart(); });
+        menu.Items.Add(update);
+        menu.Opening += (_, _) => update.Text = Updater.Pending is { } v ? $"Reiniciar para atualizar ({v})" : $"Procurar atualização (versão {AppVersion.Text})";
         menu.Items.Add(Item("Sair", ExitThread));
 
         _tray = new NotifyIcon { Icon = KoalaIcon.Tray(), Text = "Koala Shot", ContextMenuStrip = menu, Visible = true };
@@ -68,7 +73,16 @@ internal sealed class TrayApp : ApplicationContext
         _hotkeys.SetBindings(_settings.Bindings());
         IntPtr primary = Native.MonitorFromWindow(IntPtr.Zero, 1);
         Task.Run(() => DesktopDuplication.Prepare(primary));
-        Log.Write($"Koala Shot iniciado{(Environment.IsPrivilegedProcess ? " como administrador" : "")}");
+        Log.Write($"Koala Shot {AppVersion.Text} iniciado{(Environment.IsPrivilegedProcess ? " como administrador" : "")}");
+
+        Updater.CleanUp();
+        _updates.Tick += (_, _) =>
+        {
+            _updates.Interval = 6 * 60 * 60 * 1000; // depois, de seis em seis horas
+            _ = CheckForUpdateAsync(asked: false);
+        };
+        _updates.Start();
+
         if (!quiet) _panel.Open();
     }
 
@@ -82,6 +96,44 @@ internal sealed class TrayApp : ApplicationContext
             ExitThread();
         }
         catch (Win32Exception ex) { Log.Write("Não reabriu como administrador: " + ex.Message); } // inclui "Não" na pergunta do Windows
+    }
+
+    /// <summary>Fecha e abre de novo, já na versão que o atualizador deixou no lugar.</summary>
+    private void Restart()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"--wait {Environment.ProcessId}") { UseShellExecute = true });
+            ExitThread();
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Não reiniciou: " + ex.Message);
+            Notify(new Toast("Não deu para reiniciar", "Feche e abra o Koala Shot para atualizar.", error: true));
+        }
+    }
+
+    /// <summary>asked = a pessoa pediu pelo menu: responde sempre. Sozinho, só fala quando há versão nova.</summary>
+    private async Task CheckForUpdateAsync(bool asked)
+    {
+        if (!asked && !_settings.AutoUpdate) return;
+        var result = await Updater.CheckAsync();
+        bool inGame = FullscreenInfo.Detect().IsGame(_settings.GameMode); // no meio do jogo nada aparece; o menu da bandeja guarda o recado
+
+        switch (result.Outcome)
+        {
+            case UpdateOutcome.Ready when asked || (result.Version != _announced && !inGame && !_busy):
+                _announced = result.Version;
+                Notify(new Toast("Atualização pronta", $"Versão {result.Version} baixada.\nClique para reiniciar agora.", onClick: Restart, seconds: 12));
+                break;
+            case UpdateOutcome.UpToDate when asked:
+                Notify(new Toast("Já está atualizado", $"Você usa a versão {AppVersion.Text}."));
+                break;
+            case UpdateOutcome.Failed when asked:
+                Notify(new Toast("Não deu para atualizar", $"{result.Error}\nClique para baixar pelo site.", error: true,
+                    onClick: () => Process.Start(new ProcessStartInfo(Updater.ReleasesPage) { UseShellExecute = true })));
+                break;
+        }
     }
 
     private async Task CaptureFromMenuAsync(CaptureMode mode)
@@ -307,6 +359,7 @@ internal sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         _wait.Unregister(null);
+        _updates.Dispose();
         _tray.Visible = false;
         _tray.Dispose();
         CloseToast();

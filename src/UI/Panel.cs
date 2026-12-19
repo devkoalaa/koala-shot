@@ -30,7 +30,7 @@ internal sealed class Panel : GlassWindow
     };
 
     private new const float Top = 132;
-    private const float W = 440, H = 540, Pad = 20, Inner = W - Pad * 2;
+    private const float W = 440, H = 588, Pad = 20, Inner = W - Pad * 2;
     private static readonly string[] Pages = { "Capturar", "Atalhos", "Ajustes" };
 
     private sealed record Hit(string Id, RectangleF Area, Action Click);
@@ -45,6 +45,7 @@ internal sealed class Panel : GlassWindow
     private string _message = "";
     private Bitmap? _thumb, _thumbOf;
     private long _hiddenAt;
+    private bool _choosingFolder;
 
     public Panel(PanelHost host) : base(new SizeF(W, H), 34)
     {
@@ -81,6 +82,7 @@ internal sealed class Panel : GlassWindow
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
+        if (_choosingFolder) return; // a janela de escolher pasta é do próprio painel: ele fica
         StopRecording(); // gravando, o teclado inteiro vem para cá: nunca sem o painel na frente
         _hiddenAt = Environment.TickCount64;
         Vanish();
@@ -210,6 +212,8 @@ internal sealed class Panel : GlassWindow
         Theme.Write(g, "Koala Shot", Theme.Title, Theme.Text, new RectangleF(76, 17, 260, 22));
         var main = _host.Settings.Shortcuts[CaptureMode.Area].OfType<Shortcut>().Select(s => s.ToString()).FirstOrDefault();
         Theme.Write(g, main is null ? "Pronto para capturar" : $"Pronto. Aperte {main}", Theme.Small, Theme.Muted, new RectangleF(76, 39, 290, 18));
+
+        Theme.Write(g, "v" + AppVersion.Text, Theme.Small, Theme.Muted, new RectangleF(W - Pad - 32 - 10 - 70, 17, 70, 22), StringAlignment.Far);
 
         var close = new RectangleF(W - Pad - 32, 22, 32, 32);
         float lit = Touch("fechar", close, Vanish);
@@ -368,17 +372,18 @@ internal sealed class Panel : GlassWindow
     private void DrawSettings(Graphics g)
     {
         var s = _host.Settings;
-        var card = new RectangleF(Pad, Top, Inner, 156);
+        var card = new RectangleF(Pad, Top, Inner, 204);
         Theme.Tile(g, card, 24, 0.08f, 0.13f);
         Switch(g, "salvar", card.Y + 6, "Salvar também em arquivo", s.SaveToDisk, () => { s.SaveToDisk = !s.SaveToDisk; s.Save(); });
-        Switch(g, "iniciar", card.Y + 54, "Iniciar com o Windows", Settings.StartWithWindows, () =>
+        FolderRow(g, card.Y + 54);
+        Switch(g, "iniciar", card.Y + 102, "Iniciar com o Windows", Settings.StartWithWindows, () =>
         {
             try { Settings.StartWithWindows = !Settings.StartWithWindows; }
             catch (Exception ex) { Log.Write("Iniciar com o Windows: " + ex.Message); }
         });
-        Switch(g, "som", card.Y + 102, "Som de confirmação no jogo", s.GameSound, () => { s.GameSound = !s.GameSound; s.Save(); });
+        Switch(g, "som", card.Y + 150, "Som de confirmação no jogo", s.GameSound, () => { s.GameSound = !s.GameSound; s.Save(); });
 
-        var game = new RectangleF(Pad, Top + 168, Inner, 128);
+        var game = new RectangleF(Pad, Top + 216, Inner, 128);
         Theme.Tile(g, game, 24, 0.08f, 0.13f);
         Theme.Write(g, "Capturar na hora em tela cheia", Theme.Strong, Theme.Text, new RectangleF(game.X + 18, game.Y + 14, 340, 20));
         Segments(g, "jogo", new RectangleF(game.X + 14, game.Y + 44, game.Width - 28, 38), new[] { "Automático", "Sempre", "Nunca" }, (int)s.GameMode, i => { s.GameMode = (GameMode)i; s.Save(); Redraw(); });
@@ -394,6 +399,43 @@ internal sealed class Panel : GlassWindow
         if (!admin) Theme.Write(g, "O atalho não pega em algum jogo? Reabra como administrador.", Theme.Small, Theme.Muted, new RectangleF(Pad + 4, y - 27, Inner, 18));
         Pill(g, "admin", new RectangleF(Pad, y, 252, 36), Theme.IconShield, admin ? "Aberto como administrador" : "Reabrir como administrador", _host.RestartAsAdmin, !admin);
         Pill(g, "sair", new RectangleF(Pad + 264, y, Inner - 264, 36), Theme.IconPower, "Sair", _host.Exit);
+    }
+
+    /// <summary>Onde os prints são salvos. Clicar abre a escolha de pasta.</summary>
+    private void FolderRow(Graphics g, float y)
+    {
+        var row = new RectangleF(Pad + 6, y, Inner - 12, 48);
+        float lit = Touch("destino", row, ChooseFolder);
+        if (lit > 0.01f) { using var path = Theme.Round(row, 18); using var b = new SolidBrush(Theme.White(0.07f * lit)); g.FillPath(b, path); }
+        Theme.Write(g, "Pasta dos prints", Theme.Strong, Theme.Text, new RectangleF(row.X + 12, y + 5, 200, 20));
+        Theme.Write(g, Shorten(_host.Settings.Folder, 44), Theme.Small, Theme.Muted, new RectangleF(row.X + 12, y + 25, row.Width - 100, 18));
+        Theme.Write(g, "Alterar", Theme.Strong, Theme.Accent, new RectangleF(row.Right - 12 - 80, y, 80, 48), StringAlignment.Far);
+        FocusRing(g, "destino", row, 18);
+    }
+
+    /// <summary>Caminho comprido demais perde o meio, não o começo nem o fim.</summary>
+    private static string Shorten(string path, int max) =>
+        path.Length <= max ? path : string.Concat(path.AsSpan(0, max / 3), "…", path.AsSpan(path.Length - (max - max / 3 - 1)));
+
+    private void ChooseFolder()
+    {
+        var s = _host.Settings;
+        using var dialog = new FolderBrowserDialog
+        {
+            Description = "Onde o Koala Shot salva os prints",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = true,
+        };
+        if (Directory.Exists(s.Folder)) dialog.SelectedPath = s.Folder; // a pasta padrão só nasce no primeiro print
+
+        _choosingFolder = true;
+        try
+        {
+            if (dialog.ShowDialog(this) == DialogResult.OK) { s.Folder = dialog.SelectedPath; s.Save(); }
+        }
+        finally { _choosingFolder = false; }
+        Activate();
+        Redraw();
     }
 
     private void Switch(Graphics g, string id, float y, string text, bool on, Action toggle)
