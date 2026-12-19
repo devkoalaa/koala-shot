@@ -270,7 +270,7 @@ internal sealed class TrayApp : ApplicationContext
     private Rectangle Select(Bitmap image, Rectangle screen, Rectangle? limit)
     {
         IntPtr previous = Native.GetForegroundWindow();
-        using (_overlay = new Overlay(image, screen, limit))
+        using (_overlay = new Overlay(image, screen, limit, draw: limit is not null)) // o último print já abre para desenhar; recortar é uma ferramenta da barra
         {
             _hotkeys.OverlayOpen = true;
             try { return _overlay.ShowDialog() == DialogResult.OK ? _overlay.Selection : Rectangle.Empty; }

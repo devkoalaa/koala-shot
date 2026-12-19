@@ -66,11 +66,13 @@ try {
   [void][T]::SetForegroundWindow($f.Handle); Pump 200; Press @(0x78); [void](WaitShot 4); Pump 400
   $img = $CB::GetImage(); Check 'F9 configurado captura a janela ativa' ($img.Width -eq 600 -and $img.Height -eq 400) "$($img.Width)x$($img.Height)"
   Press @(0x10, 0x2C); $h = WaitWin $selName; Pump 300
-  $s = [System.Windows.Forms.Screen]::FromPoint([System.Windows.Forms.Cursor]::Position).Bounds
+  Press @(0x43); Pump 150   # o último print abre desenhando: C escolhe a ferramenta de recorte
+  $s =[System.Windows.Forms.Screen]::FromPoint([System.Windows.Forms.Cursor]::Position).Bounds
   $cx = $s.X + ($s.Width - 600) / 2; $cy = $s.Y + ($s.Height - 400) / 2
   Drag $h ($cx + 250) ($cy + 50) ($cx + 349) ($cy + 109); Pump 150
   Snap (Join-Path $OutDir 'ver-recorte.png') ($cx - 100) ($cy - 60) 800 520
-  Drop $h ($cx + 349) ($cy + 109); [void](WaitShot 5); Pump 400
+  Drop $h ($cx + 349) ($cy + 109); Pump 300
+  Press @(0x0D); [void](WaitShot 5); Pump 400   # Enter copia a área recortada
   $bmp = New-Object Drawing.Bitmap $CB::GetImage()
   Check 'recortar a última captura' ($bmp.Width -eq 100 -and $bmp.Height -eq 60 -and $bmp.GetPixel(10, 10).ToArgb() -eq [Drawing.Color]::Red.ToArgb() -and $bmp.GetPixel(90, 50).ToArgb() -eq [Drawing.Color]::Blue.ToArgb()) "$($bmp.Width)x$($bmp.Height)"
 

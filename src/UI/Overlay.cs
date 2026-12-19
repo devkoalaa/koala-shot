@@ -5,7 +5,7 @@ using System.Text;
 namespace KoalaShot;
 
 /// <summary>Tela congelada e escurecida onde se escolhe a área. Coordenadas internas começam em 0,0 no canto da área virtual.</summary>
-internal sealed class Overlay : Form
+internal sealed partial class Overlay : Form
 {
     private readonly Rectangle _screen;
     private readonly Bitmap _shot, _dim;
@@ -21,13 +21,15 @@ internal sealed class Overlay : Form
     /// <summary>Área escolhida, relativa à imagem; vazia se cancelou.</summary>
     public Rectangle Selection { get; private set; }
 
+    /// <param name="shot">A imagem a escolher. Se a pessoa desenhar, os traços são gravados nela ao confirmar.</param>
     /// <param name="limit">Ao recortar uma imagem: onde ela está. Fora dali não se seleciona.</param>
-    public Overlay(Bitmap shot, Rectangle screen, Rectangle? limit = null)
+    /// <param name="draw">Já abre desenhando, sem passar pela escolha da área.</param>
+    public Overlay(Bitmap shot, Rectangle screen, Rectangle? limit = null, bool draw = false)
     {
         _limit = limit;
         _hint = limit is null
-            ? "Arraste a área  ·  Clique: janela  ·  Enter: monitor inteiro  ·  Esc: cancelar"
-            : "Arraste o pedaço que quer recortar  ·  Enter: imagem inteira  ·  Esc: cancelar";
+            ? "Arraste a área  ·  Clique: janela  ·  Enter: monitor inteiro  ·  D: desenhar  ·  Esc: cancelar"
+            : "Arraste o pedaço que quer recortar  ·  Enter: imagem inteira  ·  D: desenhar  ·  Esc: cancelar";
         _shot = shot;
         _screen = screen;
         _windows = limit is null ? FindWindows(screen) : new();
@@ -53,9 +55,11 @@ internal sealed class Overlay : Form
         _mouse = new Point(cursor.X - screen.X, cursor.Y - screen.Y);
         var m = MonitorAt(_mouse);
         int hintWidth = TextRenderer.MeasureText(_hint, Theme.Body).Width + 40;
-        _hintArea = new Rectangle(m.X + (m.Width - hintWidth) / 2, m.Y + 28, hintWidth, 44);
+        _hintArea = new Rectangle(m.X + (m.Width - hintWidth - 54) / 2, m.Y + 28, hintWidth, 44);
         _hintPill = new Pill(_hintArea.Size);
+        _armArea = new Rectangle(_hintArea.Right + 10, _hintArea.Y, 44, 44);
         _current = TargetAt(_mouse);
+        if (draw) BeginEdit(_limit ?? m);
     }
 
     protected override CreateParams CreateParams
@@ -92,8 +96,10 @@ internal sealed class Overlay : Form
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        if (_editing) { EditMouseDown(e); return; }
         if (e.Button == MouseButtons.Right) { Cancel(); return; }
         if (e.Button != MouseButtons.Left) return;
+        if (_armArea.Contains(e.Location)) { BeginEdit(_limit ?? MonitorAt(e.Location)); return; }
         _pressed = true;
         _dragging = false;
         _start = _mouse = e.Location;
@@ -101,11 +107,12 @@ internal sealed class Overlay : Form
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (_editing) { EditMouseMove(e); return; }
         _mouse = e.Location;
         if (_pressed && !_dragging && (Math.Abs(_mouse.X - _start.X) > 4 || Math.Abs(_mouse.Y - _start.Y) > 4))
         {
             _dragging = true;
-            Invalidate(Rectangle.Inflate(_hintArea, Pill.Margin, Pill.Margin)); // a dica some durante o arraste
+            Invalidate(Rectangle.Inflate(Rectangle.Union(_hintArea, _armArea), Pill.Margin, Pill.Margin)); // a dica some durante o arraste
         }
         if (_dragging) SetCurrent(DragRect());
         else if (!_pressed) SetCurrent(TargetAt(_mouse));
@@ -113,6 +120,7 @@ internal sealed class Overlay : Form
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if (_editing) { EditMouseUp(e); return; }
         if (e.Button != MouseButtons.Left || !_pressed) return;
         _mouse = e.Location;
         Accept(_dragging ? DragRect() : TargetAt(_start));
@@ -120,8 +128,10 @@ internal sealed class Overlay : Form
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.KeyCode == Keys.Escape) Cancel();
+        if (_editing) EditKeyDown(e);
+        else if (e.KeyCode == Keys.Escape) Cancel();
         else if (e.KeyCode == Keys.Enter) Accept(_limit ?? MonitorAt(_mouse));
+        else if (e.KeyCode == Keys.D && !_pressed) BeginEdit(_limit ?? MonitorAt(_mouse));
     }
 
     private Rectangle DragRect() => Rectangle.FromLTRB(
@@ -189,8 +199,19 @@ internal sealed class Overlay : Form
 
         g.CompositingMode = CompositingMode.SourceOver;
         g.PixelOffsetMode = PixelOffsetMode.Default;
+        if (_editing) DrawStrokes(g);
         DrawFrame(g, _current);
-        if (!_dragging) _hintPill.Draw(g, _dim, _hintArea, _hint, Theme.Body);
+        if (_editing)
+        {
+            if (!_drew) _editHintPill!.Draw(g, _dim, _editHintArea, EditHint, Theme.Body);
+            DrawBar(g);
+            return;
+        }
+        if (!_dragging)
+        {
+            _hintPill.Draw(g, _dim, _hintArea, _hint, Theme.Body);
+            DrawArmButton(g);
+        }
         _sizePill.Draw(g, _dim, LabelRect(_current), $"{_current.Width} × {_current.Height}", Theme.Strong);
     }
 
@@ -228,7 +249,15 @@ internal sealed class Overlay : Form
             _body = new Surface(_glass.Width, _glass.Height);
         }
 
-        public unsafe void Draw(Graphics g, Bitmap behind, Rectangle r, string text, Font font)
+        public void Draw(Graphics g, Bitmap behind, Rectangle r, string text, Font font)
+        {
+            Glass(g, behind, r);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            Theme.Write(g, text, font, Theme.Text, r, StringAlignment.Center);
+        }
+
+        /// <summary>Só a peça de vidro; quem chama desenha o conteúdo por cima.</summary>
+        public unsafe void Glass(Graphics g, Bitmap behind, Rectangle r)
         {
             var outer = Rectangle.Inflate(r, Margin, Margin);
             if (_at != r)
@@ -238,8 +267,6 @@ internal sealed class Overlay : Form
                 _at = r;
             }
             g.DrawImage(_body.Image, outer, new Rectangle(Point.Empty, outer.Size), GraphicsUnit.Pixel);
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            Theme.Write(g, text, font, Theme.Text, r, StringAlignment.Center);
         }
 
         public void Dispose() { _back.Dispose(); _body.Dispose(); }
@@ -269,7 +296,11 @@ internal sealed class Overlay : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _dim.Dispose(); _hintPill.Dispose(); _sizePill.Dispose(); }
+        if (disposing)
+        {
+            _dim.Dispose();
+            foreach (var pill in new[] { _hintPill, _sizePill, _armPill, _barPill, _editHintPill }) pill?.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

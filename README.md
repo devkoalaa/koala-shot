@@ -11,6 +11,7 @@ Nasceu para substituir a Ferramenta de Captura do Windows, que às vezes tira o 
 - **Captura** de área, janela ativa, monitor onde está o mouse, monitor 1 e monitor 2.
 - **Cópia conferida**: depois de copiar, verifica se a imagem está na área de transferência e tenta de novo se outro programa a apagou. Se falhar, avisa em vez de ficar calado.
 - **Jogos em tela cheia**: lê a imagem direto da placa de vídeo, sem abrir nada por cima e sem tirar o foco do jogo. A confirmação é só um som.
+- **Desenhar sobre o print**: caneta, seta e retângulo, com cores, espessura e desfazer.
 - **Recortar a última captura** sem tirar outra foto.
 - **Atalhos configuráveis**, dois por ação, que funcionam mesmo quando outro programa já tomou a tecla.
 - **Salva em arquivo** (opcional) em `Imagens\Koala Shot` ou na pasta que você escolher.
@@ -28,6 +29,20 @@ Nasceu para substituir a Ferramenta de Captura do Windows, que às vezes tira o 
 | Recortar última | `Shift+Print Screen` |
 
 Todos podem ser trocados na aba **Atalhos**. Se um atalho não funcionar dentro de algum jogo, use **Reabrir como administrador** na aba **Ajustes**.
+
+## Desenhar
+
+Na tela de seleção, aperte `D` (ou clique no lápis) e já pode riscar: a barra de ferramentas abre sobre o monitor inteiro. Para ficar só com um pedaço, use a ferramenta de recorte da barra, antes ou depois de desenhar. A última captura (`Shift+Print Screen`) já abre assim.
+
+| Tecla | O que faz |
+| --- | --- |
+| `P` / `S` / `R` | Caneta / seta / retângulo |
+| `C` | Recortar: arraste a área que fica |
+| `Ctrl+Z` | Desfaz o último traço |
+| `Enter` ou `Ctrl+C` | Copia com os traços |
+| `Esc` | Cancela |
+
+Sem apertar `D`, o print continua instantâneo: soltou o mouse, copiou.
 
 ## Como compilar
 

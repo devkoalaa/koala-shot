@@ -79,6 +79,9 @@ internal static class Harness
             using var overlay = new Overlay(full, new Rectangle(0, 0, 1920, 1080));
             using var b = overlay.Preview(new Rectangle(620, 320, 700, 420), false);
             b.Save(Path.Combine(folder, "selecao.png"));
+            using var editor = new Overlay(full, new Rectangle(0, 0, 1920, 1080));
+            using var drawn = editor.PreviewEdit(new Rectangle(620, 320, 700, 420));
+            drawn.Save(Path.Combine(folder, "desenho.png"));
         }
 
         using (var tray = KoalaIcon.Tray())
