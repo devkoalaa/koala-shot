@@ -1,6 +1,6 @@
 bin/
 obj/
-app/
+/app/
 
 # rascunhos das opções de ícone que não foram escolhidas
 design/opcoes/
