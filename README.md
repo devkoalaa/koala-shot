@@ -1,0 +1,64 @@
+# Koala Shot
+
+Captura de tela para Windows que copia de verdade, inclusive em jogos em tela cheia.
+
+![Painel do Koala Shot](docs/previa.png)
+
+Nasceu para substituir a Ferramenta de Captura do Windows, que às vezes tira o print e não copia nada. O Koala Shot confere se a imagem ficou mesmo na área de transferência e avisa quando não ficou.
+
+## O que faz
+
+- **Captura** de área, janela ativa, monitor onde está o mouse, monitor 1 e monitor 2.
+- **Cópia conferida**: depois de copiar, verifica se a imagem está na área de transferência e tenta de novo se outro programa a apagou. Se falhar, avisa em vez de ficar calado.
+- **Jogos em tela cheia**: lê a imagem direto da placa de vídeo, sem abrir nada por cima e sem tirar o foco do jogo. A confirmação é só um som.
+- **Recortar a última captura** sem tirar outra foto.
+- **Atalhos configuráveis**, dois por ação, que funcionam mesmo quando outro programa já tomou a tecla.
+- **Salva em arquivo** (opcional) em `Imagens\Koala Shot`.
+- Fica na bandeja, ao lado do relógio, e pode iniciar com o Windows.
+
+## Atalhos padrão
+
+| Ação | Atalho |
+| --- | --- |
+| Selecionar área | `Print Screen` ou `Win+Shift+S` |
+| Monitor atual | `Ctrl+Print Screen` |
+| Monitor 1 / Monitor 2 | `Win+Shift+1` / `Win+Shift+2` |
+| Janela ativa | `Alt+Print Screen` |
+| Recortar última | `Shift+Print Screen` |
+
+Todos podem ser trocados na aba **Atalhos**. Se um atalho não funcionar dentro de algum jogo, use **Reabrir como administrador** na aba **Ajustes**.
+
+## Como compilar
+
+Requer Windows 10 ou 11 de 64 bits e o [SDK do .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0).
+
+```powershell
+.\build.ps1
+```
+
+O resultado é `app\KoalaShot.exe`, um executável único que já leva o .NET dentro: basta copiar para outro computador e abrir.
+
+## Organização
+
+```
+src/
+  App/        entrada, bandeja, configuração e log
+  Capture/    captura da tela (GDI e Desktop Duplication) e cópia
+  Input/      atalhos de teclado
+  UI/         painel, seleção de área, avisos e o efeito de vidro
+  Interop/    chamadas ao Win32
+  Assets/     ícone
+design/       fontes do ícone e o script que gera os arquivos
+tests/        testes de ponta a ponta
+```
+
+## Testes
+
+Os testes abrem o aplicativo de verdade e usam a tela, o mouse e o teclado por alguns segundos; não mexa no computador enquanto rodam.
+
+```powershell
+.\build.ps1
+dotnet build tests\Harness\Harness.csproj -c Release
+.\tests\e2e.ps1
+.\tests\games.ps1
+```

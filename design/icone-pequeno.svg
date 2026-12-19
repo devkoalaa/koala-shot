@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<!-- Até 40 px: o mesmo coala com metade dentro da seleção, com traços grossos o bastante para sobreviver. -->
+<defs>
+ <clipPath id="t"><rect width="1024" height="1024" rx="210"/></clipPath><clipPath id="l"><rect width="512" height="1024"/></clipPath><clipPath id="r"><rect x="512" y="128" width="416" height="768"/></clipPath>
+ <path id="E" d="M236 238C318 232 388 290 396 378C404 470 344 560 250 572C158 582 92 512 88 414C84 318 148 246 236 238Z"/>
+ <path id="H" d="M512 292C650 292 748 362 772 484C796 612 762 718 680 776C632 810 572 824 512 824C452 824 392 810 344 776C262 718 228 612 252 484C276 362 374 292 512 292Z"/>
+ <path id="N" d="M512 462C574 462 606 506 614 584C624 680 584 738 512 738C440 738 400 680 410 584C418 506 450 462 512 462Z"/>
+</defs>
+<g clip-path="url(#t)">
+ <rect width="1024" height="1024" fill="#1b262b"/>
+ <g clip-path="url(#l)"><g transform="translate(512 512) scale(1) translate(-512 -530)"><use href="#E" fill="#5d6e76"/><use href="#H" fill="#82939b"/><use href="#N" fill="#131c20"/></g></g>
+ <rect x="512" y="128" width="416" height="768" fill="#1fa387"/>
+ <g clip-path="url(#r)"><g transform="translate(512 512) scale(1) translate(-512 -530)"><use href="#E" fill="#c3ebe0" transform="matrix(-1 0 0 1 1024 0)"/><use href="#H" fill="#fff"/><use href="#N" fill="#0d2a30"/></g></g>
+ <g fill="#fff"><rect x="448" y="64" width="128" height="128"/><rect x="864" y="64" width="128" height="128"/><rect x="448" y="832" width="128" height="128"/><rect x="864" y="832" width="128" height="128"/></g>
+</g>
+</svg>

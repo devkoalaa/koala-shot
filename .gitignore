@@ -1,0 +1,7 @@
+bin/
+obj/
+app/
+
+# rascunhos das opções de ícone que não foram escolhidas
+design/opcoes/
+design/opcoes.py
